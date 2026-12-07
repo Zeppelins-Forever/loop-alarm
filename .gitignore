@@ -1,0 +1,22 @@
+# Build output
+build/
+.gradle/
+.kotlin/
+*.apk
+*.aab
+
+# Machine-specific
+local.properties
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# SECRETS: release signing. Never commit these. Back them up separately.
+keystore.properties
+signing/
+*.jks
+*.keystore
+
+# Ready-built APKs copied here for convenience
+dist/

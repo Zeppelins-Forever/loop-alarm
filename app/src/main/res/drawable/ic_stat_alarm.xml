@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status-bar icon: a clock face with a looping arrow. Must be single-colour (white). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M12,4a8,8 0,1 0,8 8h-2a6,6 0,1 1,-1.76 -4.24L13.5,10.5H20V4l-2.35,2.35A7.96,7.96 0,0 0,12 4z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M11,8h1.6v4.2l3,1.8 -0.8,1.3L11,13z" />
+</vector>
