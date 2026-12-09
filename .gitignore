@@ -18,5 +18,14 @@ signing/
 *.jks
 *.keystore
 
-# Ready-built APKs copied here for convenience
+# Ready-built APKs copied here for convenience (publish them as GitHub Release assets instead)
 dist/
+
+# Exported LoopAlarm backups contain your alarms and audio files
+LoopAlarm-*.zip
+
+# Android Studio / tooling extras
+captures/
+.cxx/
+.externalNativeBuild/
+*.hprof

@@ -203,4 +203,18 @@ class CoreTest {
         assertEquals("in 1 h 30 min", Schedule.untilText(90 * 60_000L, 0))
         assertEquals("in 5 min", Schedule.untilText(5 * 60_000L, 0))
     }
+
+    @Test fun skipWindowAndUndo() {
+        val now = t("2026-12-07T05:00")
+        val daily = (1..7).toSet()
+        val st = AppState(
+            alarms = listOf(alarm(5, 15, daily, now), alarm(5, 30, anchor = now), alarm(9, 0, daily, now)),
+            snoozes = listOf(Snooze("z", null, t("2026-12-07T05:05"))),
+        )
+        val (skipped, undo) = Schedule.skipWindow(st, now, zone, 3)
+        assertTrue(Schedule.upcoming(skipped, now, zone, 3).isEmpty())
+        assertFalse(skipped.alarms[1].enabled)               // one-time alarm turned off
+        assertTrue(skipped.alarms[2].enabled)                // 9:00 is outside the window
+        assertEquals(Schedule.upcoming(st, now, zone, 3), Schedule.upcoming(Schedule.undoSkipWindow(skipped, undo), now, zone, 3))
+    }
 }

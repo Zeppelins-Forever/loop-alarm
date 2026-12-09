@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import com.cornetum.loopalarm.core.Alarm
+import com.cornetum.loopalarm.core.AppState
 import com.cornetum.loopalarm.core.Schedule
 import com.cornetum.loopalarm.core.newId
 import com.cornetum.loopalarm.data.BuiltinSounds
@@ -200,5 +201,59 @@ class SystemTest {
         Store.update(app) { it.copy(snoozes = it.snoozes + com.cornetum.loopalarm.core.Snooze(newId(), null, now() + 30_000)) }
         val t = am.nextAlarmClock!!.triggerTime
         assertTrue(t - now() in 25_000..31_000)
+    }
+
+    @Test fun backupRoundTripCopiesAudioAndAlarms() {
+        // Phone A: one imported sound (real file), a pool using it, an alarm using the pool.
+        val audio = java.io.File(Store.soundsDir(app), "imp1.wav").apply { writeBytes(ByteArray(2048) { it.toByte() }) }
+        val sound = com.cornetum.loopalarm.core.Sound("imp1", "Foghorn", com.cornetum.loopalarm.core.SoundSource.IMPORTED, audio.name, 3_000)
+        val pool = com.cornetum.loopalarm.core.Pool("p1", "Mix", listOf(com.cornetum.loopalarm.core.PoolEntry("imp1", 2)))
+        val a = alarmAt(90).copy(sound = com.cornetum.loopalarm.core.SoundChoice.FromPool("p1"))
+        Store.update(app) { it.copy(sounds = it.sounds + sound, pools = listOf(pool), alarms = listOf(a)) }
+        val zip = java.io.File(app.cacheDir, "backup.zip")
+        val result = BackupIO.export(app, android.net.Uri.fromFile(zip), com.cornetum.loopalarm.core.ExportKind.EVERYTHING)
+        assertEquals(1, result.audioFiles)
+
+        // "Phone B": wipe everything, then import the one file.
+        audio.delete()
+        Store.update(app) { AppState(sounds = it.sounds.filter { s -> s.source == com.cornetum.loopalarm.core.SoundSource.BUILTIN }) }
+        val preview = BackupIO.read(app, android.net.Uri.fromFile(zip))
+        assertEquals(setOf("imp1.wav"), preview.audioNames)
+        val report = BackupIO.import(app, android.net.Uri.fromFile(zip), preview, com.cornetum.loopalarm.core.Backup.Options())
+
+        assertEquals(1, report.alarmsAdded)
+        assertEquals(2048L, java.io.File(Store.soundsDir(app), "imp1.wav").length())
+        val st = Store.get(app)
+        assertEquals("p1", (st.alarm(a.id)!!.sound as com.cornetum.loopalarm.core.SoundChoice.FromPool).poolId)
+        assertNotNull(am.nextAlarmClock)
+    }
+
+    @Test fun notABackupIsRejectedClearly() {
+        val f = java.io.File(app.cacheDir, "random.zip")
+        java.util.zip.ZipOutputStream(f.outputStream()).use { z -> z.putNextEntry(java.util.zip.ZipEntry("x.txt")); z.write(1); z.closeEntry() }
+        val e = runCatching { BackupIO.read(app, android.net.Uri.fromFile(f)) }.exceptionOrNull()
+        assertTrue(e is IllegalArgumentException)
+    }
+
+    @Test fun skipAllThenUndo() {
+        Store.update(app) { it.copy(alarms = listOf(alarmAt(20), alarmAt(40), alarmAt(400))) }
+        val before = Store.get(app).alarms
+        assertEquals(2, upcomingCount())
+        AlarmReceiver().onReceive(app, Intent(AlarmReceiver.ACTION_SKIP_ALL))
+        assertEquals(0, upcomingCount())
+        assertTrue(nm.activeNotifications.any { it.tag == "skipped" })     // the Undo notification
+        assertEquals(1, Store.get(app).alarms.count { it.enabled })        // only the 400-min alarm is left on
+        // The Undo button carries exactly this payload: the skipped alarms as they were.
+        val payload = kotlinx.serialization.json.Json.encodeToString(Schedule.SkipUndo.serializer(), Schedule.SkipUndo(alarms = before.take(2)))
+        AlarmReceiver().onReceive(app, Intent(AlarmReceiver.ACTION_UNDO_ALL).putExtra(AlarmReceiver.EXTRA_UNDO, payload))
+        assertEquals(2, upcomingCount())
+    }
+
+    @Test fun upcomingNotificationOpensItsAlarm() {
+        val a = alarmAt(30)
+        Store.update(app) { it.copy(alarms = listOf(a)) }
+        val n = nm.activeNotifications.single { it.tag == "upcoming" }.notification
+        val intent = shadowOf(n.contentIntent).savedIntent
+        assertEquals(a.id, intent.getStringExtra(com.cornetum.loopalarm.ui.MainActivity.EXTRA_OPEN_ALARM))
     }
 }

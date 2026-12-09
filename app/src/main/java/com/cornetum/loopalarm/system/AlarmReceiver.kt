@@ -22,6 +22,8 @@ class AlarmReceiver : BroadcastReceiver() {
             }
             ACTION_SKIP -> onSkip(context, intent)
             ACTION_UNDO -> onUndo(context, intent)
+            ACTION_SKIP_ALL -> UpcomingNotifier.skipAll(context)
+            ACTION_UNDO_ALL -> intent.getStringExtra(EXTRA_UNDO)?.let { UpcomingNotifier.undoAll(context, it) }
             ACTION_RING_SNOOZE -> RingService.instance?.snooze(null)
             ACTION_RING_DISMISS -> RingService.instance?.dismiss()
         }
@@ -69,6 +71,9 @@ class AlarmReceiver : BroadcastReceiver() {
         const val ACTION_HOUSEKEEPING = "com.cornetum.loopalarm.HOUSEKEEPING"
         const val ACTION_SKIP = "com.cornetum.loopalarm.SKIP"
         const val ACTION_UNDO = "com.cornetum.loopalarm.UNDO"
+        const val ACTION_SKIP_ALL = "com.cornetum.loopalarm.SKIP_ALL"
+        const val ACTION_UNDO_ALL = "com.cornetum.loopalarm.UNDO_ALL"
+        const val EXTRA_UNDO = "undo"
         const val ACTION_RING_SNOOZE = "com.cornetum.loopalarm.RING_SNOOZE"
         const val ACTION_RING_DISMISS = "com.cornetum.loopalarm.RING_DISMISS"
 

@@ -11,6 +11,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -57,6 +59,7 @@ import com.cornetum.loopalarm.core.Sound
 import com.cornetum.loopalarm.core.SoundSource
 import com.cornetum.loopalarm.data.Store
 import com.cornetum.loopalarm.system.SoundLibrary
+import com.cornetum.loopalarm.system.SoundUris
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -192,6 +195,17 @@ private fun SoundRow(st: AppState, s: Sound, expanded: Boolean, player: PreviewP
     val ctx = LocalContext.current
     var rename by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    // Linked and phone sounds can disappear (file moved, other phone): check quietly in the background.
+    val found by produceState<Boolean?>(null, s.location) {
+        value = if (s.source == SoundSource.LINKED || s.source == SoundSource.SYSTEM) withContext(Dispatchers.IO) { SoundUris.uriFor(ctx, s) != null } else true
+    }
+    val relinkLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            val ok = withContext(Dispatchers.IO) { runCatching { SoundLibrary.relink(ctx, s, uri) }.isSuccess }
+            if (!ok) Toast.makeText(ctx, "Couldn't link that file", Toast.LENGTH_LONG).show()
+        }
+    }
     Column(
         Modifier.padding(horizontal = 12.dp, vertical = 3.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp))
             .background(if (expanded) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer)
@@ -204,6 +218,7 @@ private fun SoundRow(st: AppState, s: Sound, expanded: Boolean, player: PreviewP
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     SourceBadge(s.source)
                     if (s.playable == false) Badge("CAN'T PLAY", MaterialTheme.colorScheme.error)
+                    if (found == false) Badge("NOT FOUND", MaterialTheme.colorScheme.error)
                     Text("${formatDuration(s.durationMs)} · ${shortFormat(s.mimeType)} · ${formatSize(s.sizeBytes)}",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -227,8 +242,9 @@ private fun SoundRow(st: AppState, s: Sound, expanded: Boolean, player: PreviewP
             Text(where, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp, 8.dp))
             val usedIn = st.pools.filter { p -> p.entries.any { it.soundId == s.id } }.map { it.name }
             if (usedIn.isNotEmpty()) Text("In pools: " + usedIn.joinToString(), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
-            Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton({ rename = true }) { Text("Rename") }
+                if (s.source == SoundSource.LINKED) OutlinedButton({ relinkLauncher.launch(arrayOf("audio/*")) }) { Text("Re-link file") }
                 if (s.source == SoundSource.IMPORTED || s.source == SoundSource.LINKED) {
                     OutlinedButton({ confirmDelete = true }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
                 }

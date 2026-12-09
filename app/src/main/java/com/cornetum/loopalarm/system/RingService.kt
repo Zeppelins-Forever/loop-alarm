@@ -309,6 +309,12 @@ class RingService : Service() {
 
     fun dismiss() = finish()
 
+    /** "I'm awake": stop this alarm and skip every alarm in the next few hours (with an Undo notification). */
+    fun dismissAndSkipRest() {
+        UpcomingNotifier.skipAll(this)
+        finish()
+    }
+
     /** Snoozes for [minutes], or the default snooze length when null. */
     fun snooze(minutes: Int?) {
         val m = minutes ?: Store.get(this).settings.snoozeMinutes

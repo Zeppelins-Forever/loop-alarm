@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,7 +40,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cornetum.loopalarm.core.Schedule
+import com.cornetum.loopalarm.data.Store
 import com.cornetum.loopalarm.system.RingService
+import com.cornetum.loopalarm.system.UpcomingNotifier
+import java.time.ZoneId
 import kotlinx.coroutines.delay
 import java.util.Calendar
 
@@ -77,12 +82,17 @@ private fun RingRoute(onGone: () -> Unit) {
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1_000) } }
     LaunchedEffect(info == null) { if (info == null) { delay(300); if (RingService.state.value == null) onGone() } }
     val r = info ?: return
+    val st by Store.state.collectAsStateWithLifecycle()
+    val hours = UpcomingNotifier.skipHours(st)
+    val skipRest = remember(st, now / 60_000) { Schedule.upcoming(st, now, ZoneId.systemDefault(), hours).size to hours }
     RingScreen(
         r, now,
         onSnooze = { RingService.instance?.snooze(it) },
         onDismiss = { RingService.instance?.dismiss() },
         onUnlock = { RingService.instance?.unlockVolume() },
         onVolume = { RingService.instance?.setVolumeIndex(it) },
+        skipRest = skipRest,
+        onSkipRest = { RingService.instance?.dismissAndSkipRest() },
     )
 }
 
@@ -91,6 +101,8 @@ private fun RingRoute(onGone: () -> Unit) {
 internal fun RingScreen(
     r: RingService.RingInfo, now: Long,
     onSnooze: (Int) -> Unit, onDismiss: () -> Unit, onUnlock: () -> Unit, onVolume: (Int) -> Unit,
+    /** (number of alarms coming up, hours) for the "skip the rest" button; count 0 hides it. */
+    skipRest: Pair<Int, Int> = 0 to 3, onSkipRest: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -127,7 +139,11 @@ internal fun RingScreen(
             ) { Text("Snooze ${r.snoozeMinutes} min", fontSize = 24.sp) }
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (m in listOf(1, 5, 10, 15, 30).filter { it != r.snoozeMinutes }.take(4)) {
-                    FilledTonalButton({ onSnooze(m) }, Modifier.weight(1f).height(52.dp)) { Text("$m min") }
+                    FilledTonalButton(
+                        { onSnooze(m) }, Modifier.weight(1f).height(52.dp),
+                        // Narrow buttons: drop the default side padding so "15 min" fits on one centred line.
+                        contentPadding = PaddingValues(horizontal = 2.dp),
+                    ) { Text("$m min", maxLines = 1, softWrap = false, textAlign = TextAlign.Center) }
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -136,7 +152,12 @@ internal fun RingScreen(
                 Modifier.fillMaxWidth().height(110.dp), shape = RoundedCornerShape(28.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
             ) { Text("Dismiss", fontSize = 30.sp, fontWeight = FontWeight.SemiBold) }
-            Spacer(Modifier.height(12.dp))
+            if (skipRest.first > 0) {
+                TextButton(onSkipRest, Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                    Text("I'm awake: dismiss and skip the ${skipRest.first} alarm${if (skipRest.first == 1) "" else "s"} in the next ${skipRest.second} h",
+                        textAlign = TextAlign.Center)
+                }
+            } else Spacer(Modifier.height(12.dp))
         }
     }
 }

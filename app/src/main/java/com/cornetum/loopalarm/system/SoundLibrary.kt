@@ -87,6 +87,18 @@ object SoundLibrary {
             info.sizeBytes, playable = info.playable, addedAt = System.currentTimeMillis())
     }
 
+    /** Points an existing linked sound at a different file, keeping its id (so pools and alarms keep it). */
+    fun relink(context: Context, sound: Sound, uri: Uri) {
+        val info = inspect(context, uri)
+        context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        Store.update(context) { st ->
+            st.copy(sounds = st.sounds.map {
+                if (it.id == sound.id) it.copy(location = uri.toString(), durationMs = info.durationMs, mimeType = info.mimeType,
+                    sizeBytes = info.sizeBytes, playable = info.playable) else it
+            })
+        }
+    }
+
     /** Removes a sound everywhere: library, pools, and alarms that played it (they switch to "All"). */
     fun delete(context: Context, sound: Sound) {
         if (sound.source == SoundSource.BUILTIN) return

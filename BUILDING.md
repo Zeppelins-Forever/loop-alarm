@@ -17,6 +17,7 @@ You don't need Android Studio. The whole build is one Gradle command, and every 
 - [12. Things to keep in mind](#12-things-to-keep-in-mind)
 - [13. Publishing on Google Play later](#13-publishing-on-google-play-later)
 - [14. Troubleshooting](#14-troubleshooting)
+- [15. Publishing the source on GitHub](#15-publishing-the-source-on-github)
 
 ---
 
@@ -316,11 +317,24 @@ adb shell cmd audio set-enable-hardening enable   # strictest mode, stricter tha
 adb shell cmd audio set-enable-hardening disable
 ```
 
+**Debug-build test hooks.** Debug builds include a small receiver (`app/src/debug/…/DebugHooks.kt`) that adb can trigger even while the phone is locked. It doesn't exist in release builds, and only adb or the system can call it:
+
+```bash
+H=com.cornetum.loopalarm.debug/com.cornetum.loopalarm.debug.DebugHooks
+adb shell am broadcast -n $H -a test_alarm --ei seconds 20            # ring in 20 s
+adb shell am broadcast -n $H -a add_alarm --ei minutes 30 --es label Gym   # one-time alarm 30 min from now
+adb shell am broadcast -n $H -a skip_all                              # "I'm awake"
+adb shell am broadcast -n $H -a clear                                 # delete all alarms and snoozes
+```
+
+(PowerShell: use `$H = "…"` and `$H` instead of `H=…` and `$H`.)
+
 **Useful adb commands while testing**
 
 ```bash
 adb logcat -s LoopAlarm.Ring LoopAlarm.Scheduler LoopAlarm.Volume LoopAlarm.Store LoopAlarm.Sounds
 adb shell dumpsys alarm | grep -A4 loopalarm            # is the next alarm registered?
+adb shell dumpsys audio | grep STREAM_ALARM              # who changed the alarm volume, and when
 adb shell dumpsys activity services RingService          # is the ringing service running?
 ```
 
@@ -416,3 +430,50 @@ The app is written to fit Play policy, but these are the steps you'll meet:
 | `adb devices` shows `unauthorized` | Unlock the phone and accept the USB debugging prompt. |
 | Alarm screen doesn't appear, only a notification | Setup check → "Full-screen alarm screen" and "Ringing alarm notifications". |
 | Alarm late or missing | Setup check → battery items and the brand-specific tip. Also see <https://dontkillmyapp.com>. |
+
+---
+
+## 15. Publishing the source on GitHub
+
+The project is already a git repository on branch `main`. Its `.gitignore` keeps out everything that must not be public.
+
+**Never commit**, and double-check before every push:
+
+- `keystore.properties`: holds your signing password.
+- `signing/`: your release key (`loopalarm-release.jks`).
+- `local.properties`: your machine's SDK path.
+- `build/`, `app/build/`, `.gradle/`, `.kotlin/`: build output and caches.
+- `dist/`: built APKs.
+- Exported backup zips (`LoopAlarm-*.zip`): they contain your alarms and audio files.
+
+**Do commit:** everything else git already tracks. That includes `gradle/wrapper/gradle-wrapper.jar`, which is needed so others can build with `./gradlew`.
+
+To check what would be published:
+
+```bash
+git status --ignored          # ignored files are listed under "Ignored files"
+git ls-files | grep -Ei "keystore|\.jks|signing/|\.apk|local.properties"   # must print nothing
+```
+
+**First push** (create an empty repository on GitHub first, without a README or .gitignore):
+
+```bash
+git remote add origin https://github.com/<your-user>/LoopAlarm.git
+git push -u origin main
+```
+
+**APKs go in a Release, not in the repository.** Git keeps every version of every file forever, so committed APKs make the repository bigger with each version. Attach the APK to a GitHub Release instead:
+
+- **Web:** your repo → Releases → *Draft a new release* → tag `v0.2.0` → attach `dist/LoopAlarm-0.2.0-release.apk`.
+- **Command line** (with the [GitHub CLI](https://cli.github.com)):
+
+```bash
+git tag v0.2.0 && git push origin v0.2.0
+gh release create v0.2.0 dist/LoopAlarm-0.2.0-release.apk --title "LoopAlarm 0.2.0" --notes "See README for features."
+```
+
+Publish only the **release** APK. It's signed with your key, so people can update from one release to the next. The debug APK is signed with a per-computer debug key and has a different package name.
+
+**Before each release:** raise `versionCode` (by 1) and `versionName` in `app/build.gradle.kts`, run `./gradlew clean test lint assembleRelease`, and test the APK on a phone.
+
+**Licence:** a public repository without a `LICENSE` file is "all rights reserved" by default. If you want others to be able to use or change the code, add a licence (for example MIT, Apache-2.0 or GPL-3.0; GitHub's "Add file → Create new file → LICENSE" offers templates).

@@ -3,6 +3,7 @@ package com.cornetum.loopalarm.ui
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -32,6 +33,7 @@ import com.cornetum.loopalarm.data.Store
 import com.cornetum.loopalarm.system.Scheduler
 import com.cornetum.loopalarm.system.SoundLibrary
 import com.cornetum.loopalarm.system.VolumeGuard
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.concurrent.thread
 
 class MainActivity : ComponentActivity() {
@@ -39,7 +41,24 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         thread(name = "system-sounds") { SoundLibrary.refreshSystemSounds(applicationContext) }
+        handleOpen(intent)
         setContent { LoopAlarmTheme { App() } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleOpen(intent)
+    }
+
+    /** An upcoming-alarm notification was tapped: show that alarm. */
+    private fun handleOpen(intent: Intent?) {
+        intent?.getStringExtra(EXTRA_OPEN_ALARM)?.let { openRequest.value = it }
+        intent?.removeExtra(EXTRA_OPEN_ALARM)
+    }
+
+    companion object {
+        const val EXTRA_OPEN_ALARM = "openAlarm"
+        val openRequest = MutableStateFlow<String?>(null)
     }
 
     override fun onResume() {
@@ -68,6 +87,13 @@ private fun App() {
     fun push(s: Screen) { stack = stack + s }
     fun pop() { stack = stack.dropLast(1) }
     BackHandler(stack.isNotEmpty()) { pop() }
+
+    val open by MainActivity.openRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(open, st) {
+        val id = open ?: return@LaunchedEffect
+        MainActivity.openRequest.value = null
+        if (st.alarm(id) != null) { tab = 0; stack = listOf(Screen.EditAlarm(id)) }
+    }
 
     // Ask for notification permission once (Android 13+). Without it there's no alarm screen.
     val askNotif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }

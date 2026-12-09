@@ -232,6 +232,7 @@ fun PoolEditor(st: AppState, poolId: String, onDone: () -> Unit) {
 private fun AddSoundsDialog(st: AppState, inPool: Set<String>, onDismiss: () -> Unit, onAdd: (List<String>) -> Unit) {
     var query by remember { mutableStateOf("") }
     var picked by remember { mutableStateOf(listOf<String>()) }
+    val player = rememberPreviewPlayer()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add sounds") },
@@ -252,6 +253,7 @@ private fun AddSoundsDialog(st: AppState, inPool: Set<String>, onDismiss: () -> 
                                     if (s.id in inPool) Badge("IN POOL", MaterialTheme.colorScheme.secondary)
                                 }
                             }
+                            PlayButton(player, s, s.gainPct)
                         }
                     }
                 }

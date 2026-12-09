@@ -95,6 +95,28 @@ object Schedule {
         }
     }
 
+    /** What's needed to undo skipping several rings at once. */
+    @kotlinx.serialization.Serializable
+    data class SkipUndo(val alarms: List<Alarm> = emptyList(), val snoozes: List<Snooze> = emptyList())
+
+    /** Skips every ring in the next [hours] hours ("I'm awake"). Returns the new state and undo data. */
+    fun skipWindow(state: AppState, now: Long, zone: ZoneId, hours: Int): Pair<AppState, SkipUndo> {
+        val events = upcoming(state, now, zone, hours)
+        val ids = events.mapNotNull { if (it.kind == Kind.ALARM) it.alarmId else null }.toSet()
+        val snoozeIds = events.mapNotNull { it.snoozeId }.toSet()
+        val undo = SkipUndo(state.alarms.filter { it.id in ids }, state.snoozes.filter { it.id in snoozeIds })
+        return markDone(state, events) to undo
+    }
+
+    /** Reverses [skipWindow]: puts back alarms' previous anchors and the cancelled snoozes. */
+    fun undoSkipWindow(state: AppState, undo: SkipUndo): AppState {
+        val prev = undo.alarms.associateBy { it.id }
+        return state.copy(
+            alarms = state.alarms.map { a -> prev[a.id]?.let { p -> a.copy(anchor = p.anchor, enabled = p.enabled) } ?: a },
+            snoozes = state.snoozes + undo.snoozes.filter { s -> state.snoozes.none { it.id == s.id } },
+        )
+    }
+
     /** Use whenever an alarm is created, enabled or re-timed, so it rings at its next time from now. */
     fun touch(alarm: Alarm, now: Long): Alarm = alarm.copy(anchor = now)
 

@@ -130,6 +130,9 @@ fun SettingsScreen(st: AppState, onSetup: () -> Unit, bottomBar: @Composable () 
                 Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(6.dp)); Text("Re-scan phone sounds")
             }
 
+            SectionTitle("Backup & transfer")
+            BackupSection()
+
             SectionTitle("About")
             Text("LoopAlarm ${BuildConfig.VERSION_NAME}", Modifier.padding(horizontal = 16.dp))
             Text("Alarms and sounds are stored on this phone only. Uninstalling the app deletes them.",

@@ -264,6 +264,7 @@ fun SearchField(query: String, onChange: (String) -> Unit, placeholder: String =
 fun SoundChoiceDialog(st: AppState, current: SoundChoice?, onDismiss: () -> Unit, onPick: (SoundChoice) -> Unit) {
     var tab by remember { mutableIntStateOf(if (current is SoundChoice.One) 1 else 0) }
     var query by remember { mutableStateOf("") }
+    val player = rememberPreviewPlayer()   // released when the dialog closes
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {},
@@ -286,7 +287,8 @@ fun SoundChoiceDialog(st: AppState, current: SoundChoice?, onDismiss: () -> Unit
                     } else {
                         val list = st.sounds.filter { query.isBlank() || it.name.contains(query, true) }.sortedBy { it.name.lowercase() }
                         items(list, key = { it.id }) { s ->
-                            ChoiceRow(s.name, sourceLabel(s.source) + " · " + formatDuration(s.durationMs), (current as? SoundChoice.One)?.soundId == s.id) {
+                            ChoiceRow(s.name, sourceLabel(s.source) + " · " + formatDuration(s.durationMs), (current as? SoundChoice.One)?.soundId == s.id,
+                                trailing = { PlayButton(player, s, s.gainPct) }) {
                                 onPick(SoundChoice.One(s.id))
                             }
                         }
@@ -298,14 +300,18 @@ fun SoundChoiceDialog(st: AppState, current: SoundChoice?, onDismiss: () -> Unit
 }
 
 @Composable
-private fun ChoiceRow(title: String, sub: String, selected: Boolean, onClick: () -> Unit) {
-    Column(
+private fun ChoiceRow(title: String, sub: String, selected: Boolean, trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
+    Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
             .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+            .clickable(onClick = onClick).padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
+            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        trailing?.invoke()
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 }

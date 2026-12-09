@@ -10,7 +10,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.cornetum.loopalarm.R
 import com.cornetum.loopalarm.core.Alarm
@@ -77,9 +80,17 @@ class ScreenshotTest {
     private fun shot(name: String, content: @Composable () -> Unit) {
         compose.setContent { LoopAlarmTheme { content() } }
         compose.waitForIdle()
-        val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
-        File(outDir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        save(name, compose.onRoot().captureToImage().asAndroidBitmap())
     }
+
+    /** Dialogs live in their own window, so capture that window instead of the screen root. */
+    private fun dialogShot(name: String) {
+        compose.waitForIdle()
+        save(name, compose.onNode(isDialog()).captureToImage().asAndroidBitmap())
+    }
+
+    private fun save(name: String, bmp: Bitmap) =
+        File(outDir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
 
     private val noBar: @Composable () -> Unit = {}
 
@@ -106,6 +117,12 @@ class ScreenshotTest {
             RingService.RingInfo("a1", "Get up", "Rooster (field recording)", now, now + 3 * 60_000, 5, true, 4, 1, 7, true),
             now, {}, {}, {}, {},
         )
+    }
+
+    @Test fun exportDialog() {
+        compose.setContent { LoopAlarmTheme { androidx.compose.foundation.layout.Column { BackupSection() } } }
+        compose.onNodeWithText("Export…").performClick()
+        dialogShot("13-export-dialog")
     }
 
     /** The upcoming-alarm notification's expanded layout, drawn on a notification-coloured card. */
