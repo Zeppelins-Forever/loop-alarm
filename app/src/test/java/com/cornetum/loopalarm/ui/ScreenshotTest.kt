@@ -107,7 +107,7 @@ class ScreenshotTest {
         val now = System.currentTimeMillis()
         RingScreen(
             RingService.RingInfo("a1", "Get up", "Ocean Foghorn", now, now + 4 * 60_000 + 12_000, 5, false, 6, 1, 7, false),
-            now, {}, {}, {}, {},
+            now, {}, {}, {}, {}, skipRest = 4 to 3,
         )
     }
 

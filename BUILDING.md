@@ -325,6 +325,7 @@ adb shell am broadcast -n $H -a test_alarm --ei seconds 20            # ring in 
 adb shell am broadcast -n $H -a add_alarm --ei minutes 30 --es label Gym   # one-time alarm 30 min from now
 adb shell am broadcast -n $H -a skip_all                              # "I'm awake"
 adb shell am broadcast -n $H -a clear                                 # delete all alarms and snoozes
+adb shell am broadcast -n $H -a set_lock --ei percent 100             # volume lock for tests (0 = off)
 ```
 
 (PowerShell: use `$H = "…"` and `$H` instead of `H=…` and `$H`.)
@@ -464,12 +465,12 @@ git push -u origin main
 
 **APKs go in a Release, not in the repository.** Git keeps every version of every file forever, so committed APKs make the repository bigger with each version. Attach the APK to a GitHub Release instead:
 
-- **Web:** your repo → Releases → *Draft a new release* → tag `v0.2.0` → attach `dist/LoopAlarm-0.2.0-release.apk`.
+- **Web:** your repo → Releases → *Draft a new release* → tag `v0.2.1` → attach `dist/LoopAlarm-0.2.1-release.apk`.
 - **Command line** (with the [GitHub CLI](https://cli.github.com)):
 
 ```bash
-git tag v0.2.0 && git push origin v0.2.0
-gh release create v0.2.0 dist/LoopAlarm-0.2.0-release.apk --title "LoopAlarm 0.2.0" --notes "See README for features."
+git tag v0.2.1 && git push origin v0.2.1
+gh release create v0.2.1 dist/LoopAlarm-0.2.1-release.apk --title "LoopAlarm 0.2.1" --notes "See README for features."
 ```
 
 Publish only the **release** APK. It's signed with your key, so people can update from one release to the next. The debug APK is signed with a per-computer debug key and has a different package name.

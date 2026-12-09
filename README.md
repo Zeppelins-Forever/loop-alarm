@@ -9,7 +9,7 @@ An Android alarm clock for heavy sleepers who stop hearing the same ringtone.
 - **Backup & transfer:** export *alarms only*, *sounds only* or *everything* as one .zip, and import it on another phone. Imported audio files are included; linked files travel as links, with a warning.
 - **Volume lock.** The app sets the phone's alarm volume to your chosen level before and during each alarm, and puts it back if something lowered it. It can be set app-wide or per alarm.
 - **Lock-screen alarm screen** with huge Snooze and Dismiss buttons and snooze-length chips. Volume keys are ignored until you tap *Unlock volume*.
-- **"I'm awake"** on the alarm screen dismisses the alarm and skips every alarm in the next few hours, with an Undo. Useful when you run dozens back to back.
+- **"I'm awake"** on the alarm screen (slide to confirm, so a stray tap can't trigger it) dismisses the alarm and skips every alarm in the next few hours, with an Undo. Useful when you run dozens back to back.
 - **Upcoming-alarm notifications** for the next 3 hours (adjustable), each with a wide Skip button and an Undo. Tapping one opens that alarm, and the group has a "Skip all" button.
 - **Bulk creator:** "5:00 to 8:00 every 15 minutes" makes 13 independent alarms. Select several alarms to turn them on or off, delete them, or change their sound or volume together.
 - **Auto-silence** after 5 minutes by default (adjustable, or never).

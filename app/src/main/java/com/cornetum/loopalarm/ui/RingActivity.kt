@@ -1,6 +1,31 @@
 package com.cornetum.loopalarm.ui
 
 import android.os.Bundle
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -120,6 +145,16 @@ internal fun RingScreen(
 
             Spacer(Modifier.weight(1f))
 
+            // "I'm awake" sits in the empty middle, away from Snooze/Dismiss, and needs a full
+            // slide to work, so a stray tap can't cancel the rest of the morning's alarms.
+            if (skipRest.first > 0) {
+                SlideToConfirm(
+                    "I'm awake: slide to dismiss and skip the ${skipRest.first} alarm${if (skipRest.first == 1) "" else "s"} in the next ${skipRest.second} h",
+                    onSkipRest,
+                )
+                Spacer(Modifier.weight(1f))
+            }
+
             // Volume: hidden behind a small button so it isn't changed by accident.
             if (!r.volumeUnlocked) {
                 TextButton(onUnlock) { Text("Unlock volume") }
@@ -152,12 +187,57 @@ internal fun RingScreen(
                 Modifier.fillMaxWidth().height(110.dp), shape = RoundedCornerShape(28.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
             ) { Text("Dismiss", fontSize = 30.sp, fontWeight = FontWeight.SemiBold) }
-            if (skipRest.first > 0) {
-                TextButton(onSkipRest, Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                    Text("I'm awake: dismiss and skip the ${skipRest.first} alarm${if (skipRest.first == 1) "" else "s"} in the next ${skipRest.second} h",
-                        textAlign = TextAlign.Center)
-                }
-            } else Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+/**
+ * A track with a round handle that must be dragged (almost) all the way to the right before
+ * [onConfirmed] runs. Taps do nothing; a short or slow drag springs back. Screen readers get a
+ * plain "activate" action instead, which already needs a deliberate double-tap.
+ */
+@Composable
+internal fun SlideToConfirm(text: String, onConfirmed: () -> Unit, modifier: Modifier = Modifier) {
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val handle = 56.dp
+    val inset = 4.dp
+    var x by remember { mutableFloatStateOf(0f) }
+    var done by remember { mutableStateOf(false) }
+    BoxWithConstraints(
+        modifier.fillMaxWidth().height(handle + inset * 2).clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .semantics(mergeDescendants = true) {
+                contentDescription = text
+                onClick(label = "Confirm") { if (!done) { done = true; onConfirmed() }; true }
+            },
+    ) {
+        val maxX = with(density) { (maxWidth - handle - inset * 2).toPx() }.coerceAtLeast(1f)
+        val progress = x / maxX
+        Text(
+            text, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, maxLines = 2,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = (1f - progress * 1.5f).coerceIn(0f, 1f)),
+            modifier = Modifier.align(Alignment.Center).padding(start = handle + inset * 3, end = 16.dp),
+        )
+        Box(
+            Modifier.align(Alignment.CenterStart)
+                .offset { IntOffset(x.roundToInt() + with(density) { inset.roundToPx() }, 0) }
+                .size(handle).clip(CircleShape).background(MaterialTheme.colorScheme.secondary)
+                .testTag("slideHandle")
+                .draggable(
+                    orientation = Orientation.Horizontal,
+                    enabled = !done,
+                    state = rememberDraggableState { delta -> x = (x + delta).coerceIn(0f, maxX) },
+                    onDragStopped = {
+                        if (x >= maxX * 0.9f) {
+                            done = true; x = maxX; onConfirmed()
+                        } else scope.launch { animate(x, 0f) { v, _ -> x = v } }
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = MaterialTheme.colorScheme.onSecondary)
         }
     }
 }

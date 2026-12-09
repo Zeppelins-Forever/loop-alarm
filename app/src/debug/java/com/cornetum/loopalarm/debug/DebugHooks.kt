@@ -19,6 +19,7 @@ import java.time.ZoneId
  *   adb shell am broadcast -n …/…DebugHooks -a add_alarm --ei minutes 30 --es label "Gym"
  *   adb shell am broadcast -n …/…DebugHooks -a skip_all
  *   adb shell am broadcast -n …/…DebugHooks -a clear
+ *   adb shell am broadcast -n …/…DebugHooks -a set_lock --ei percent 100   (0 = lock off)
  */
 class DebugHooks : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -34,6 +35,10 @@ class DebugHooks : BroadcastReceiver() {
                 Store.update(context) { it.copy(alarms = it.alarms + a) }
             }
             "skip_all" -> UpcomingNotifier.skipAll(context)
+            "set_lock" -> {
+                val p = intent.getIntExtra("percent", 100)
+                Store.update(context) { it.copy(settings = it.settings.copy(lockVolume = p > 0, lockPercent = if (p > 0) p else it.settings.lockPercent)) }
+            }
             "clear" -> Store.update(context) { it.copy(alarms = emptyList(), snoozes = emptyList()) }
         }
         Log.i("LoopAlarm.Debug", "${intent.action}: ${Store.get(context).alarms.size} alarms, ${Store.get(context).snoozes.size} snoozes")
